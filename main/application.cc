@@ -280,11 +280,7 @@ void Application::ToggleChatState() {
         });
     } else if (device_state_ == kDeviceStateSpeaking) {
         Schedule([this]() {
-            // 点击按钮强制退出 SPEAKING 状态，不依赖服务器回 tts stop
-            // 防止服务器异常（如非文本答复导致 TTS 失败）时设备卡死
-            ESP_LOGI(TAG, "Force exit speaking by button press");
             AbortSpeaking(kAbortReasonNone);
-            SetDeviceState(kDeviceStateIdle);
         });
     } else if (device_state_ == kDeviceStateListening) {
         Schedule([this]() {
@@ -608,16 +604,6 @@ void Application::MainEventLoop() {
             clock_ticks_++;
             auto display = Board::GetInstance().GetDisplay();
             display->UpdateStatusBar();
-
-            // SPEAKING 状态超时保护：超过 kSpeakingTimeoutSeconds 秒强制切回 IDLE
-            // 防止服务器异常（如非文本答复导致 TTS 失败、未发 tts stop）时设备永久卡死
-            if (device_state_ == kDeviceStateSpeaking &&
-                (clock_ticks_ - speaking_start_ticks_) >= kSpeakingTimeoutSeconds) {
-                ESP_LOGW(TAG, "Speaking timeout (%d s), force returning to idle",
-                         kSpeakingTimeoutSeconds);
-                AbortSpeaking(kAbortReasonNone);
-                SetDeviceState(kDeviceStateIdle);
-            }
         
             // Print the debug info every 10 seconds
             if (clock_ticks_ % 10 == 0) {
@@ -724,8 +710,6 @@ void Application::SetDeviceState(DeviceState state) {
             break;
         case kDeviceStateSpeaking:
             display->SetStatus(Lang::Strings::SPEAKING);
-            // 记录进入 SPEAKING 时的 tick，用于超时保护
-            speaking_start_ticks_ = clock_ticks_;
 
             if (listening_mode_ != kListeningModeRealtime) {
                 audio_service_.EnableVoiceProcessing(false);

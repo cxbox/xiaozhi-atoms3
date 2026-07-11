@@ -82,10 +82,6 @@ private:
     bool has_server_time_ = false;
     bool aborted_ = false;
     int clock_ticks_ = 0;
-    // SPEAKING 状态超时保护：记录进入 SPEAKING 时的 tick 数
-    int speaking_start_ticks_ = 0;
-    // SPEAKING 状态最大持续时间（秒），超时后强制切回 IDLE，防止服务器异常导致卡死
-    static constexpr int kSpeakingTimeoutSeconds = 30;
     TaskHandle_t check_new_version_task_handle_ = nullptr;
     TaskHandle_t main_event_loop_task_handle_ = nullptr;
 
